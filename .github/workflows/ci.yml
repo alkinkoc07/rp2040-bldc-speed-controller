@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: Python lint + tests + sim smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r sim/requirements.txt -r tests/requirements.txt ruff
+      - name: Ruff lint
+        run: ruff check sim/ tests/
+      - name: Ruff format check
+        run: ruff format --check sim/ tests/
+      - name: Pytest
+        run: pytest -q tests/
+      - name: Simulation smoke run
+        run: python sim/run_sim.py --outdir "${RUNNER_TEMP}/simout"
+      - name: Check generated plots exist
+        run: |
+          test -f "${RUNNER_TEMP}/simout/img/speed_response.png"
+          test -f "${RUNNER_TEMP}/simout/img/pwm_duty.png"
+          test -f "${RUNNER_TEMP}/simout/img/setpoint_tracking.png"
+
+  host-c:
+    name: Host C unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build essentials
+        run: sudo apt-get update && sudo apt-get install -y build-essential
+      - name: Build and run host tests
+        run: make -C tests/host CC=cc
+
+  clang-format:
+    name: clang-format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install clang-format (pinned, matches local)
+        run: pip install "clang-format==20.1.7"
+      - name: Check formatting
+        run: |
+          find firmware/src tests/host \( -name '*.c' -o -name '*.h' \) -print0 \
+            | xargs -0 clang-format --dry-run --Werror
+
+  firmware:
+    name: Firmware build (Pico SDK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM toolchain + CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib build-essential
+      - name: Checkout Pico SDK
+        uses: actions/checkout@v4
+        with:
+          repository: raspberrypi/pico-sdk
+          ref: "2.1.0"
+          path: pico-sdk
+          submodules: true
+      - name: Configure
+        run: cmake -S firmware -B firmware/build -DPICO_SDK_PATH="${GITHUB_WORKSPACE}/pico-sdk"
+      - name: Build
+        run: cmake --build firmware/build -j
+      - name: Show artifacts
+        run: ls -la firmware/build/*.uf2 firmware/build/*.elf
+      - name: Upload UF2
+        uses: actions/upload-artifact@v4
+        with:
+          name: bldc_speed_controller-uf2
+          path: firmware/build/bldc_speed_controller.uf2
+          if-no-files-found: error
