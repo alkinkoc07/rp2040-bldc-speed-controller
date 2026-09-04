@@ -27,3 +27,7 @@ sim/output/
 .DS_Store
 .vscode/
 *.swp
+
+# compiled host-test binaries (sources are *.c)
+tests/host/test_*
+!tests/host/test_*.c
