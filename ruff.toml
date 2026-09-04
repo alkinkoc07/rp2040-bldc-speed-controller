@@ -1,0 +1,16 @@
+# Ruff configuration for sim/ and tests/ (host-side Python only).
+line-length = 100
+target-version = "py39"
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+ignore = [
+    "SIM108", # ternary-vs-if is a readability call, left to the author
+]
+
+[lint.per-file-ignores]
+# run_sim.py must call matplotlib.use("Agg") before importing pyplot.
+"sim/run_sim.py" = ["E402"]
+
+[lint.isort]
+known-first-party = ["motor_model", "pid_sim"]
