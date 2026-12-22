@@ -8,7 +8,7 @@
 #include "hardware/uart.h"
 #include "pico/stdlib.h"
 
-#if UART_INSTANCE == 0
+#if UART_PORT_NUM == 0
 #define UART_DEV uart0
 #else
 #define UART_DEV uart1
