@@ -95,7 +95,7 @@
 #define IBUS_MAX_A            10.0f
 
 /* ---------------- UART telemetry ---------------- */
-#define UART_INSTANCE  0
+#define UART_PORT_NUM  0
 #define PIN_UART_TX    12
 #define PIN_UART_RX    13
 #define UART_BAUD      115200u /* raise to 921600 for full-rate logging */
