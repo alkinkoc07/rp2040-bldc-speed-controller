@@ -9,33 +9,36 @@
 ```mermaid
 flowchart LR
     subgraph HOST[Host PC]
-        LOG[Serial logger / CSV capture]
+        LOG["Serial logger / CSV capture"]
     end
 
     subgraph PICO[Raspberry Pi Pico - RP2040]
-        UARTMOD[uart_log.c\ncommands + CSV telemetry]
-        MAIN[main.c\nstate machine + 1 kHz control_tick]
+        UARTMOD["uart_log.c<br/>commands + CSV telemetry"]
+        MAIN["main.c, core 0<br/>state machine + 1 kHz control_tick"]
+        COMMUTATE["main.c, core 1<br/>20 kHz commutate()"]
         PID[pid.c]
         COMM[commutation.c]
-        PWM[pwm_drive.c\n25 kHz complementary PWM]
-        HALL[hall.c\n20 kHz sampler + speed est.]
-        SAFE[safety.c\nlatching faults]
+        PWM["pwm_drive.c<br/>25 kHz complementary PWM"]
+        HALL["hall.c<br/>20 kHz sampler + speed est."]
+        SAFE["safety.c<br/>latching faults"]
     end
 
     subgraph POWER[Power stage]
-        GD[3x half-bridge gate drivers\n(with dead-time)]
+        GD["3x half-bridge gate drivers<br/>(with dead-time)"]
         INV[3-phase MOSFET inverter]
         MOT[BLDC motor + Hall sensors]
-        BUS[DC bus\nfuse + current limit]
+        BUS["DC bus<br/>fuse + current limit"]
     end
 
-    LOG -- "S<rpm>, R, X, C, ?" --> UARTMOD
+    LOG -- "S&lt;rpm&gt;, R, X, C, ?" --> UARTMOD
     UARTMOD -- "t_ms,setpoint,speed,duty,..." --> LOG
     UARTMOD <--> MAIN
     MAIN --> PID --> MAIN
-    MAIN --> COMM --> MAIN
-    MAIN --> PWM
-    HALL --> MAIN
+    MAIN -- "mode, direction, duty" --> COMMUTATE
+    HALL -- "speed" --> MAIN
+    HALL -- "Hall code" --> COMMUTATE
+    COMMUTATE --> COMM --> COMMUTATE
+    COMMUTATE --> PWM
     MAIN --> SAFE --> MAIN
     PWM -- "6x gate signals (3.3 V)" --> GD
     GD --> INV
@@ -57,10 +60,10 @@ flowchart LR
 
 * Channel B is the polarity-inverted complement of channel A.
 * Dead-time is inserted by the gate driver (preferred) and, as a fallback,
-  by shortening the channel-A pulse in `pwm_drive.c`
-  (`PWM_DEADTIME_NS`, default 1 µs).
-* `PIN_GATE_ENABLE` (GPIO 6) gates all three drivers; de-asserted on any
-  fault and at boot.
+  by offsetting the two compare levels in `pwm_phase.h`
+  (`PWM_DEADTIME_NS`, default 1 µs per edge).
+* `PIN_GATE_ENABLE` (GPIO 6) gates all three drivers. It is asserted only in
+  `ALIGN` and `RUN`, so it is low at boot, when stopped, and on any fault.
 
 ## Grounding
 

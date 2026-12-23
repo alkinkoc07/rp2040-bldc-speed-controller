@@ -11,13 +11,15 @@
 #define BLDC_CONFIG_H
 
 /* ---------------- System ---------------- */
-#define SYS_CLK_HZ 125000000u /* RP2040 default system clock */
+#ifndef SYS_CLK_HZ
+#define SYS_CLK_HZ 125000000u /* RP2040 default; Pico SDK 2.x also defines this */
+#endif
 
 /* ---------------- PWM / 3-phase inverter ---------------- */
 #define PWM_FREQ_HZ         25000u
 #define PWM_WRAP            (SYS_CLK_HZ / PWM_FREQ_HZ) /* 5000 counts @ 125 MHz, phase-correct halves it */
-#define PWM_PHASE_CORRECT   1                          /* center-aligned => symmetric dead-time */
-#define PWM_DEADTIME_NS     1000u                      /* [[PLACEHOLDER]] gate-driver dependent */
+#define PWM_PHASE_CORRECT   1                          /* required by the software dead-time */
+#define PWM_DEADTIME_NS     1000u /* per edge. [[PLACEHOLDER]] gate-driver dependent */
 #define PWM_DEADTIME_COUNTS ((SYS_CLK_HZ / 1000000u) * (PWM_DEADTIME_NS) / 1000u)
 #define PWM_MIN_DUTY        0.00f
 #define PWM_MAX_DUTY        0.95f /* headroom for bootstrap refresh / low-side current sense */
@@ -40,7 +42,7 @@
 #define PIN_HALL_A                 7
 #define PIN_HALL_B                 8
 #define PIN_HALL_C                 9
-#define HALL_SAMPLE_HZ             20000u /* supervisory Hall sampling rate */
+#define HALL_SAMPLE_HZ             20000u /* Hall sampling and commutation rate */
 #define HALL_GLITCH_REJECT_SAMPLES 2      /* debounce, in HALL_SAMPLE_HZ ticks */
 #define BLDC_POLE_PAIRS            7      /* [[PLACEHOLDER]] motor-specific (also in units.h) */
 /* Forward commutation order as Hall code (C<<2 | B<<1 | A). [[PLACEHOLDER]] —

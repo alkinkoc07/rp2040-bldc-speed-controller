@@ -25,7 +25,9 @@ Measure or estimate for your motor + load and edit `sim/motor_model.py`
 
 ```bash
 python - <<'PY'
-import sim.run_sim as R
+import sys
+sys.path.insert(0, "sim")
+import run_sim as R
 best = None
 for kp in [0.0006, 0.0008, 0.001, 0.0013]:
   for ki in [0.03, 0.045, 0.06, 0.08]:
@@ -41,10 +43,11 @@ print(best)
 PY
 ```
 
-The committed defaults came from this sweep:
+The sweep picks `ki=0.08` (~147 ms on this step). The committed defaults keep the
+same `kp` and `kd` with a lower integral gain:
 `kp=0.00060, ki=0.04500, kd=0.0000050, d_lpf_alpha=0.10`, which in the model
-gives ~163–183 ms settling on 1000-RPM up-steps with ~2 % overshoot and
-<0.1 % steady-state error. **These are model properties, not measurements.**
+gives ~122–163 ms settling on 1000-RPM up-steps (~183 ms for 1500 → 3000 RPM)
+with ~2 % overshoot at most and <0.1 % steady-state error. **These are model properties, not measurements.**
 
 ## 3. Tune on hardware
 

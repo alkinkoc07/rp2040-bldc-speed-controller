@@ -19,14 +19,14 @@ tested on the host.
 ## What it does
 
 - **Fixed-rate control scheduling on both RP2040 cores.** Core 1 runs only the
-  20 kHz Hall sampler so UART/USB traffic on core 0 can't jitter it. Core 0 runs
-  the 1 kHz PID + commutation tick from a drift-free repeating timer and feeds the
+  20 kHz Hall sampler and commutation, so UART/USB traffic on core 0 can't jitter
+  them. Core 0 runs the 1 kHz PID and fault tick from a drift-free repeating timer and feeds the
   measured loop period back into the PID.
 - **Six-step trapezoidal commutation** from a debounced Hall code, with the illegal
   `000`/`111` states handled explicitly and routed to the fault path.
 - **Complementary PWM** in phase-correct mode. The RP2040 PWM block has no hardware
-  dead-time, so channel B is the inverted complement of A and the high-side pulse is
-  shortened symmetrically to open a both-off window on each edge. A gate driver with
+  dead-time, so the two channels get different compare levels, which opens a both-off window on
+  each edge. A host test steps the PWM counter to check that window. A gate driver with
   its own dead-time is still assumed.
 - **PID with conditional anti-windup**, explicit output and integrator clamps, and
   derivative-on-measurement through a first-order low-pass (no setpoint kick).
@@ -44,7 +44,7 @@ firmware/   Pico SDK C project: config, PID, commutation, PWM, Hall, UART, safet
 sim/        Python motor model + firmware-mirrored PID; generates the plots and CSV logs
 data/       Simulated UART-format telemetry logs
 docs/       Architecture, pin map, loop timing, safety, tuning guide, block diagram
-tests/      Host pytest + compiled-C tests for PID, unit conversion, commutation
+tests/      Host pytest + compiled-C tests for PID, units, commutation, PWM, Hall, faults, telemetry
 .github/    CI: python lint+tests+sim smoke, host C tests, clang-format, firmware build
 ```
 
@@ -95,10 +95,10 @@ python sim/run_sim.py            # regenerates docs/img/*.png and data/sim_*.csv
 | Parameter | Target | Basis |
 |-----------|--------|-------|
 | Speed range | 500-3000 RPM | setpoint clamp in `config.h` |
-| Settling time | ~180 ms | model-tuned gains; simulation shows ~163-183 ms on 1000-RPM up-steps |
+| Settling time | ~180 ms | model-tuned gains; simulation shows ~122-163 ms on 1000-RPM up-steps and ~183 ms on 1500 -> 3000 RPM |
 | Steady-state error | < 1.5 % | integral action; simulation shows < 0.1 % on the model |
 | PWM carrier | 25 kHz | `pwm_drive.c` |
-| Hall sample rate | 20 kHz | core-1 timer |
+| Hall sampling and commutation | 20 kHz | core-1 timer |
 | Control rate | 1 kHz | core-0 timer |
 
 The settling and error figures come from the generic model in `sim/motor_model.py`,
@@ -131,7 +131,8 @@ faults, `?` status.
 ```bash
 pip install -r tests/requirements.txt
 pytest -q tests/            # PID limits, clamping, anti-windup, unit conversions
-make -C tests/host CC=cc    # the same assertions compiled against firmware/src/*.c
+make -C tests/host CC=cc    # compiled against firmware/src: PID, units, commutation, PWM dead-time,
+                            # Hall tracking, faults, telemetry queue
 ```
 
 ## Limitations
@@ -140,7 +141,10 @@ make -C tests/host CC=cc    # the same assertions compiled against firmware/src/
 - The `sim/` motor model is a line-to-line-averaged DC equivalent. It's fine for
   outer-loop gain selection, not for torque-ripple or current-loop work, and it has
   no active braking, so large down-steps are friction-limited.
-- Software dead-time is coarse; a gate driver with its own dead-time is assumed.
+- Software dead-time is checked in a model of the PWM counter, not on a scope. A gate
+  driver with its own dead-time is assumed.
+- Commutation follows a Hall edge within 100 us (two 50 us samples). That is up to
+  about 13 electrical degrees late at 3000 RPM with 7 pole pairs.
 - No sensorless start-up; a fixed-vector `ALIGN` step is used.
 - The Hall->phase table and `BLDC_POLE_PAIRS` are generic and will need correcting
   per motor.
