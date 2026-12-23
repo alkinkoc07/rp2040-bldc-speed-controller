@@ -21,6 +21,7 @@ static volatile hall_state_t s_state;
 static uint8_t s_debounce_code;
 static uint8_t s_debounce_run;
 static uint64_t s_last_edge_us;
+static volatile uint32_t s_samples;
 
 static uint8_t read_raw_code(void) {
     uint32_t all = gpio_get_all();
@@ -57,6 +58,7 @@ void hall_init(void) {
 }
 
 void hall_service(void) {
+    s_samples++;
     const uint64_t now = time_us_64();
     const uint8_t raw = read_raw_code();
     s_state.raw_code = raw;
@@ -131,6 +133,14 @@ void hall_get(hall_state_t *out) {
     snap.speed_rpm = s_state.speed_rpm;
     snap.timed_out = s_state.timed_out;
     *out = snap;
+}
+
+uint32_t hall_sample_count(void) {
+    return s_samples;
+}
+
+bool hall_code_ok(void) {
+    return s_state.invalid_count == 0 && commutation_hall_valid(s_state.stable_code);
 }
 
 uint8_t hall_get_state(void) {

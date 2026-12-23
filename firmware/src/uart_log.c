@@ -1,6 +1,7 @@
 #include "uart_log.h"
 
 #include "config.h"
+#include "tx_ring.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +19,7 @@
 
 static char s_cmd[CMD_BUF_MAX];
 static uint32_t s_cmd_len;
+static tx_ring_t s_tx;
 
 void uart_log_init(void) {
     uart_init(UART_DEV, UART_BAUD);
@@ -40,15 +42,16 @@ void uart_log_write(const telem_sample_t *s) {
                      (unsigned long) s->t_ms, (double) s->setpoint_rpm, (double) s->speed_rpm,
                      (double) s->duty_pct, (long) s->bus_mv, (long) s->phase_current_ma,
                      (unsigned) s->hall_state, (unsigned) s->flags);
-    if (n <= 0) {
+    if (n <= 0 || n >= (int) sizeof(line)) {
         return;
     }
-    /* Drop the row rather than stall the control loop if the FIFO is full. */
-    for (int i = 0; i < n; i++) {
-        if (!uart_is_writable(UART_DEV)) {
-            return;
-        }
-        uart_putc_raw(UART_DEV, line[i]);
+    (void) tx_ring_push(&s_tx, line, (uint32_t) n);
+}
+
+void uart_log_pump(void) {
+    char c;
+    while (uart_is_writable(UART_DEV) && tx_ring_pop(&s_tx, &c)) {
+        uart_putc_raw(UART_DEV, c);
     }
 }
 

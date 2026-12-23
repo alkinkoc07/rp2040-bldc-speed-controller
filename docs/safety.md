@@ -1,6 +1,6 @@
 # Safety Notes
 
-> **This project drives a 3-phase inverter from mains-adjacent or battery DC
+> **This project drives a 3-phase inverter from battery or bench-supply DC
 > power. Spinning motors and switching power stages can cause injury, fire,
 > and equipment damage. The firmware in this repository has NOT been tested
 > on hardware by the author. Treat every default as unverified.**
@@ -30,12 +30,13 @@
 | `FAULT_OVERSPEED`  | speed > `OVERSPEED_RPM`                                          | 3600 RPM |
 | `FAULT_STALL`      | commanded to run but speed < `STALL_MIN_RPM` for `STALL_TIMEOUT_MS` | 120 RPM / 250 ms |
 | `FAULT_HALL_INVALID` | `HALL_INVALID_STATE_LIMIT` consecutive 000/111 Hall reads     | 10 |
-| `FAULT_LOOP_OVERRUN` | control tick missed its deadline (`dt > 1.8 × nominal`)       | — |
+| `FAULT_LOOP_OVERRUN` | control tick missed its deadline (`dt > 1.8 × nominal`), or core 1 stopped sampling | — |
 | `FAULT_BUS_UV/OV`  | bus voltage outside `[VBUS_MIN_V, VBUS_MAX_V]`                  | opt-in |
 | `FAULT_OVERCURRENT`| bus current > `IBUS_MAX_A`                                      | opt-in |
 
 On any latched fault, `main.c` forces the state machine to `FAULT`, which
-**coasts the inverter** (all switches off) and holds the PID in reset.
+**coasts the inverter** (all six gate signals forced low, gate-driver enable
+dropped) and holds the PID in reset.
 Faults clear only with the `C` command, only from `IDLE`/`FAULT`, and only
 if the underlying condition is no longer present.
 
@@ -50,7 +51,7 @@ if the underlying condition is no longer present.
 * `pwm_drive_brake()` (active short of the low side) is compiled out unless
   `BLDC_ALLOW_BRAKE` is defined. It can pass very large currents; do not
   enable it without analysis.
-* Software dead-time is coarse (one carrier's centre-shortening). It is a
+* Software dead-time has only been checked in a model of the PWM counter. It is a
   fallback for a gate driver that already inserts dead-time, not a primary
   mechanism.
 * The Hall commutation table in `commutation.c` is a generic pattern. A

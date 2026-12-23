@@ -11,6 +11,10 @@ All tests run on a development machine. No target hardware, no Pico SDK.
 | `host/test_pid.c`           | Same PID assertions, compiled against `firmware/src/pid.c` | `make` |
 | `host/test_units.c`         | Same conversion assertions, compiled against `firmware/src/units.h` | `make` |
 | `host/test_commutation.c`   | Six-step table: validity, 2-active-phases, +1/−1 balance, reverse = −forward | `make` |
+| `host/test_pwm_phase.c`     | Steps a model of the PWM counter: no overlap, dead-time at each edge; drive command packing | `make` |
+| `host/test_hall.c`          | `hall.c` with SDK calls stubbed: tracks a simulated rotor at 500, 1500 and 3000 RPM | `make` |
+| `host/test_safety.c`        | Fault conditions, latching and clearing | `make` |
+| `host/test_tx_ring.c`       | Telemetry rows are queued whole or dropped whole | `make` |
 
 The Python and C PID tests are intentionally kept in lock-step: `pid_sim.py`
 is a direct mirror of `pid.c`, so a divergence in behaviour fails on both

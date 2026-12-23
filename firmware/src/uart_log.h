@@ -3,7 +3,7 @@
  * One line per logged control tick. The header row is emitted once at start
  * so a capture can be parsed directly by sim/ tools and data/ consumers.
  *
- * Serial format (matches data/*.csv):
+ * Serial format (matches the CSV files in data/):
  *   t_ms,setpoint_rpm,speed_rpm,duty_pct,bus_mv,phase_current_ma,hall_state,flags
  */
 #ifndef BLDC_UART_LOG_H
@@ -25,8 +25,11 @@ typedef struct {
 /* Initialise the UART and print the CSV header. */
 void uart_log_init(void);
 
-/* Emit one CSV row. Non-blocking-ish: drops the row if the TX FIFO is full. */
+/* Queue one CSV row without blocking. Drops the whole row if the queue is full. */
 void uart_log_write(const telem_sample_t *s);
+
+/* Move queued bytes into the UART FIFO. Call often from the main loop. */
+void uart_log_pump(void);
 
 /* Poll for a single-line command from the host (see main.c command set).
  * Returns the number of bytes copied into `buf` (0 if no complete line). */

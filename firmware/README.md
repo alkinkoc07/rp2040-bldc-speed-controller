@@ -42,10 +42,13 @@ Command set (newline-terminated): `R` run, `X` stop, `S<rpm>` set speed,
 | `src/units.h` | pure conversions (host-tested) |
 | `src/pid.{c,h}` | PID (host-tested, mirrored by `sim/pid_sim.py`) |
 | `src/commutation.{c,h}` | six-step Hall table (host-tested) |
-| `src/pwm_drive.{c,h}` | 25 kHz complementary PWM, software dead-time |
-| `src/hall.{c,h}` | 20 kHz Hall sampler + speed estimator |
+| `src/pwm_drive.{c,h}` | 25 kHz complementary PWM |
+| `src/pwm_phase.h` | dead-time and switching rules for one leg (host-tested) |
+| `src/drive_cmd.h` | drive command from core 0 to core 1 (host-tested) |
+| `src/tx_ring.h` | telemetry queue (host-tested) |
+| `src/hall.{c,h}` | 20 kHz Hall sampler + speed estimator (host-tested with stubs) |
 | `src/uart_log.{c,h}` | CSV telemetry + command parser |
-| `src/safety.{c,h}` | latching fault supervisor |
+| `src/safety.{c,h}` | latching fault supervisor (host-tested) |
 | `src/main.c` | init, dual-core scheduling, state machine |
 
 ## Before running a motor
